@@ -1,6 +1,6 @@
 @echo off
 :: ============================================================================
-:: Spotilark Server - One-Click Windows Installer
+:: Spotilark Server — One-Click Windows Installer
 :: Run as Administrator (auto-elevates).
 :: ============================================================================
 
@@ -70,14 +70,19 @@ pause
 echo.
 
 :: ---- 2/8: Install Python --------------------------------------------------
+echo.
+echo ============================================================
+echo  2/8  Installing Python
+echo ============================================================
+echo.
+
 if defined NEED_PYTHON (
-    echo.
-    echo ============================================================
-    echo  2/8  Installing Python
-    echo ============================================================
-    echo.
     echo [STEP] Downloading Python installer...
-    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' -OutFile '%TEMP%\python-installer.exe'" >nul 2>&1 || (echo [ERR] Download failed & goto onError)
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' -OutFile '%TEMP%\python-installer.exe'" >nul 2>&1
+    if errorlevel neq 0 (
+        echo [ERR] Download failed
+        goto onError
+    )
     echo [OK] Downloaded Python installer
     echo [STEP] Running installer (quiet, add to PATH)...
     start /wait "" "%TEMP%\python-installer.exe" /quiet InstallAllUsers=1 PrependPath=1 Include_test=0
@@ -86,25 +91,26 @@ if defined NEED_PYTHON (
     refreshenv >nul 2>&1
     python --version >nul 2>&1 && echo [OK] Python ready || (echo [ERR] Python verification failed & goto onError)
 ) else (
-    echo.
-    echo ============================================================
-    echo  2/8  Python already installed - skipping
-    echo ============================================================
-    echo.
+    echo [OK] Python already installed - skipping
 )
 
 pause
 echo.
 
 :: ---- 3/8: Install Docker Desktop ------------------------------------------
+echo.
+echo ============================================================
+echo  3/8  Installing Docker Desktop
+echo ============================================================
+echo.
+
 if defined NEED_DOCKER (
-    echo.
-    echo ============================================================
-    echo  3/8  Installing Docker Desktop
-    echo ============================================================
-    echo.
     echo [STEP] Downloading Docker installer...
-    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe' -OutFile '%TEMP%\docker-installer.exe'" >nul 2>&1 || (echo [ERR] Download failed & goto onError)
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe' -OutFile '%TEMP%\docker-installer.exe'" >nul 2>&1
+    if errorlevel neq 0 (
+        echo [ERR] Download failed
+        goto onError
+    )
     echo [OK] Downloaded Docker installer
     echo [STEP] Running installer (quiet)...
     start /wait "" "%TEMP%\docker-installer.exe" install --quiet --accept-license
@@ -117,7 +123,8 @@ if defined NEED_DOCKER (
     :dockerWait
     docker info >nul 2>&1 && goto :dockerReady
     if %WAITED% geq 120 (
-        echo [ERR] Docker daemon did not start in time & goto onError
+        echo [ERR] Docker daemon did not start in time
+        goto onError
     )
     ping -n 5 127.0.0.1 >nul
     set /a WAITED+=5
@@ -126,11 +133,7 @@ if defined NEED_DOCKER (
     :dockerReady
     echo [OK] Docker daemon is running
 ) else (
-    echo.
-    echo ============================================================
-    echo  3/8  Docker already installed - verifying daemon
-    echo ============================================================
-    echo.
+    echo [OK] Docker already installed - verifying daemon
     docker info >nul 2>&1 && echo [OK] Docker daemon running || (echo [ERR] Docker installed but daemon not running & goto onError)
 )
 
@@ -138,25 +141,26 @@ pause
 echo.
 
 :: ---- 4/8: Install Tailscale -----------------------------------------------
+echo.
+echo ============================================================
+echo  4/8  Installing Tailscale
+echo ============================================================
+echo.
+
 if defined NEED_TAILSCALE (
-    echo.
-    echo ============================================================
-    echo  4/8  Installing Tailscale
-    echo ============================================================
-    echo.
     echo [STEP] Downloading Tailscale installer...
-    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe' -OutFile '%TEMP%\tailscale-installer.exe'" >nul 2>&1 || (echo [ERR] Download failed & goto onError)
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe' -OutFile '%TEMP%\tailscale-installer.exe'" >nul 2>&1
+    if errorlevel neq 0 (
+        echo [ERR] Download failed
+        goto onError
+    )
     echo [OK] Downloaded Tailscale installer
     echo [STEP] Running installer (quiet)...
     start /wait "" "%TEMP%\tailscale-installer.exe" /quiet
     del "%TEMP%\tailscale-installer.exe" 2>nul
     echo [OK] Tailscale installed
 ) else (
-    echo.
-    echo ============================================================
-    echo  4/8  Tailscale already installed
-    echo ============================================================
-    echo.
+    echo [OK] Tailscale already installed
 )
 
 pause
@@ -176,9 +180,17 @@ if exist "%INSTALL_DIR%\.git" (
 ) else (
     echo [STEP] Cloning repository...
     if defined NEED_GIT (
-        powershell -NoProfile -Command "git clone 'https://github.com/Error-code22/spotilark-server.git' '%INSTALL_DIR%'" >nul 2>&1 || (echo [ERR] Clone failed & goto onError)
+        powershell -NoProfile -Command "git clone 'https://github.com/Error-code22/spotilark-server.git' '%INSTALL_DIR%'" >nul 2>&1
+        if errorlevel neq 0 (
+            echo [ERR] Clone failed
+            goto onError
+        )
     ) else (
-        git clone "https://github.com/Error-code22/spotilark-server.git" "%INSTALL_DIR%" >nul 2>&1 || (echo [ERR] Clone failed & goto onError)
+        git clone "https://github.com/Error-code22/spotilark-server.git" "%INSTALL_DIR%" >nul 2>&1
+        if errorlevel neq 0 (
+            echo [ERR] Clone failed
+            goto onError
+        )
     )
     echo [OK] Cloned to %INSTALL_DIR%
 )
@@ -273,11 +285,19 @@ echo.
 
 cd /d "%INSTALL_DIR%"
 echo [STEP] Building Docker image (first run takes 1-2 min)...
-docker compose build >nul 2>&1 || (echo [ERR] Docker build failed & goto onError)
+docker compose build >nul 2>&1
+if errorlevel neq 0 (
+    echo [ERR] Docker build failed
+    goto onError
+)
 echo [OK] Image built
 
 echo [STEP] Starting container...
-docker compose up -d >nul 2>&1 || (echo [ERR] Container start failed & goto onError)
+docker compose up -d >nul 2>&1
+if errorlevel neq 0 (
+    echo [ERR] Container start failed
+    goto onError
+)
 echo [OK] Container running
 
 echo [STEP] Waiting for health check...
@@ -285,7 +305,8 @@ set WAITED=0
 :healthWait
 docker compose exec -T spotilark-server curl -sf http://localhost:8788/health >nul 2>&1 && goto :healthOk
 if %WAITED% geq 60 (
-    echo [ERR] Health check timeout & goto onError
+    echo [ERR] Health check timeout
+    goto onError
 )
 ping -n 3 127.0.0.1 >nul
 set /a WAITED+=5
