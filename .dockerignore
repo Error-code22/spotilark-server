@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+.env
+.env.example
+data/
+music/
+.git
+.gitignore
+.dockerignore
+Dockerfile
+docker-compose.yml
+README.md

@@ -1,0 +1,24 @@
+services:
+  spotilark-server:
+    build: .
+    image: spotilark-server:latest
+    restart: unless-stopped
+    # Bound to loopback only; Tailscale serve (or a LAN proxy) exposes it to
+    # your other devices. Never publish 0.0.0.0:8788 on an untrusted network.
+    ports:
+      - "127.0.0.1:8788:8788"
+    volumes:
+      # Host-side paths (from .env / environment); mounted read-only.
+      - "${SPOTILARK_MUSIC_DIR:-/srv/music}:/music:ro"
+      - "${SPOTILARK_DATA_DIR:-/srv/spotilark}:/data"
+    env_file:
+      - .env
+    environment:
+      # Inside the container the media lives at /music and the db/art at /data
+      # (where the volumes are mounted), regardless of the host paths above.
+      SPOTILARK_MUSIC_DIR: /music
+      SPOTILARK_DATA_DIR: /data
+      SPOTILARK_TOKEN: ${SPOTILARK_TOKEN}
+      SPOTILARK_NAME: ${SPOTILARK_NAME:-Spotilark Server}
+      SPOTILARK_PORT: 8788
+      SPOTILARK_SCAN_INTERVAL_SECONDS: ${SPOTILARK_SCAN_INTERVAL_SECONDS:-300}
