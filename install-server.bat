@@ -8,6 +8,11 @@ set INSTALL_DIR=%USERPROFILE%\spotilark-server
 set MUSIC_DIR=%USERPROFILE%\Music\Spotilark
 set DATA_DIR=%USERPROFILE%\spotilark-data
 
+set NEED_PYTHON=0
+set NEED_DOCKER=0
+set NEED_GIT=0
+set NEED_TAILSCALE=0
+
 :: ---- ELEVATION CHECK -------------------------------------------------------
 net session >nul 2>&1
 if %errorlevel% equ 0 goto :main
@@ -76,20 +81,19 @@ echo  2/8  Installing Python
 echo ============================================================
 echo.
 
-if defined NEED_PYTHON (
+if %NEED_PYTHON%==1 (
     echo [STEP] Downloading Python installer...
     powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://www.python.org/ftp/python/3.12.8/python-3.12.8-amd64.exe' -OutFile '%TEMP%\python-installer.exe'" >nul 2>&1
-    if errorlevel neq 0 (
-        echo [ERR] Download failed
-        goto onError
-    )
+    if errorlevel 1 goto onError
     echo [OK] Downloaded Python installer
     echo [STEP] Running installer (quiet, add to PATH)...
     start /wait "" "%TEMP%\python-installer.exe" /quiet InstallAllUsers=1 PrependPath=1 Include_test=0
     del "%TEMP%\python-installer.exe" 2>nul
     echo [OK] Python installed
     refreshenv >nul 2>&1
-    python --version >nul 2>&1 && echo [OK] Python ready || (echo [ERR] Python verification failed & goto onError)
+    python --version >nul 2>&1
+    if errorlevel 1 goto onError
+    echo [OK] Python ready
 ) else (
     echo [OK] Python already installed - skipping
 )
@@ -104,13 +108,10 @@ echo  3/8  Installing Docker Desktop
 echo ============================================================
 echo.
 
-if defined NEED_DOCKER (
+if %NEED_DOCKER%==1 (
     echo [STEP] Downloading Docker installer...
     powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://desktop.docker.com/win/main/amd64/Docker%20Desktop%20Installer.exe' -OutFile '%TEMP%\docker-installer.exe'" >nul 2>&1
-    if errorlevel neq 0 (
-        echo [ERR] Download failed
-        goto onError
-    )
+    if errorlevel 1 goto onError
     echo [OK] Downloaded Docker installer
     echo [STEP] Running installer (quiet)...
     start /wait "" "%TEMP%\docker-installer.exe" install --quiet --accept-license
@@ -134,7 +135,9 @@ if defined NEED_DOCKER (
     echo [OK] Docker daemon is running
 ) else (
     echo [OK] Docker already installed - verifying daemon
-    docker info >nul 2>&1 && echo [OK] Docker daemon running || (echo [ERR] Docker installed but daemon not running & goto onError)
+    docker info >nul 2>&1
+    if errorlevel 1 goto onError
+    echo [OK] Docker daemon running
 )
 
 pause
@@ -147,13 +150,10 @@ echo  4/8  Installing Tailscale
 echo ============================================================
 echo.
 
-if defined NEED_TAILSCALE (
+if %NEED_TAILSCALE%==1 (
     echo [STEP] Downloading Tailscale installer...
     powershell -NoProfile -Command "Invoke-WebRequest -Uri 'https://pkgs.tailscale.com/stable/tailscale-setup-latest.exe' -OutFile '%TEMP%\tailscale-installer.exe'" >nul 2>&1
-    if errorlevel neq 0 (
-        echo [ERR] Download failed
-        goto onError
-    )
+    if errorlevel 1 goto onError
     echo [OK] Downloaded Tailscale installer
     echo [STEP] Running installer (quiet)...
     start /wait "" "%TEMP%\tailscale-installer.exe" /quiet
@@ -179,18 +179,12 @@ if exist "%INSTALL_DIR%\.git" (
     git pull --ff-only >nul 2>&1 && echo [OK] Updated || echo [!] Pull had issues (continuing)
 ) else (
     echo [STEP] Cloning repository...
-    if defined NEED_GIT (
+    if %NEED_GIT%==1 (
         powershell -NoProfile -Command "git clone 'https://github.com/Error-code22/spotilark-server.git' '%INSTALL_DIR%'" >nul 2>&1
-        if errorlevel neq 0 (
-            echo [ERR] Clone failed
-            goto onError
-        )
+        if errorlevel 1 goto onError
     ) else (
         git clone "https://github.com/Error-code22/spotilark-server.git" "%INSTALL_DIR%" >nul 2>&1
-        if errorlevel neq 0 (
-            echo [ERR] Clone failed
-            goto onError
-        )
+        if errorlevel 1 goto onError
     )
     echo [OK] Cloned to %INSTALL_DIR%
 )
@@ -286,18 +280,12 @@ echo.
 cd /d "%INSTALL_DIR%"
 echo [STEP] Building Docker image (first run takes 1-2 min)...
 docker compose build >nul 2>&1
-if errorlevel neq 0 (
-    echo [ERR] Docker build failed
-    goto onError
-)
+if errorlevel 1 goto onError
 echo [OK] Image built
 
 echo [STEP] Starting container...
 docker compose up -d >nul 2>&1
-if errorlevel neq 0 (
-    echo [ERR] Container start failed
-    goto onError
-)
+if errorlevel 1 goto onError
 echo [OK] Container running
 
 echo [STEP] Waiting for health check...
