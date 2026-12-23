@@ -6,39 +6,6 @@
 
 setlocal enabledelayedexpansion
 
-:: ---- ERROR HANDLER --------------------------------------------------------
-:: Catch any unhandled error and pause so user can read it
-set "ERROR_TRAP=1"
-if "%1"=="/elevated" set "ERROR_TRAP=0"
-goto :skipErrorHandler
-
-:errorHandler
-if "%ERROR_TRAP%"=="1" (
-    echo.
-    echo %RED%============================================================%RESET%
-    echo %RED%  INSTALLER ERROR (exit code %ERRORLEVEL%)%RESET%
-    echo %RED%============================================================%RESET%
-    echo.
-    echo Check the output above for details.
-    echo.
-    pause
-    exit /b %ERRORLEVEL%
-)
-
-:onError
-echo.
-echo %RED%============================================================%RESET%
-echo %RED%  INSTALLER ERROR (exit code %ERRORLEVEL%)%RESET%
-echo %RED%============================================================%RESET%
-echo.
-echo Check the output above for details.
-echo.
-pause
-exit /b %ERRORLEVEL%
-
-:skipErrorHandler
-goto :checkAdmin
-
 :: ---- CONFIG ---------------------------------------------------------------
 set "REPO_URL=https://github.com/Error-code22/spotilark-server.git"
 set "INSTALL_DIR=%USERPROFILE%\spotilark-server"
@@ -112,22 +79,21 @@ goto :eof
 powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%~1' -ArgumentList '%~2' -Wait -WindowStyle Hidden"
 goto :eof
 
-:: ---- ELEVATION CHECK ------------------------------------------------------
-:checkAdmin
+:: ---- ELEVATION CHECK -------------------------------------------------------
 net session >nul 2>&1
-if %errorlevel% neq 0 (
-    echo %YELLOW%Requesting Administrator privileges...%RESET%
-    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '/elevated' -Verb RunAs -WindowStyle Normal"
-    exit /b
+if %errorlevel% equ 0 (
+    goto :main
 )
-:: Already elevated — return to caller and continue to main
+
+:: Not elevated — relaunch as admin
+echo %YELLOW%Requesting Administrator privileges...%RESET%
+powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '/elevated' -Verb RunAs -WindowStyle Normal"
 exit /b
 
 :: ============================================================================
 :: MAIN
 :: ============================================================================
-call :checkAdmin
-
+:main
 cls
 echo %BOLD%%CYAN%
 echo  ███████╗████████╗██╗  ██╗████████╗███████╗ ██████╗ █████╗ ███╗   ██╗
