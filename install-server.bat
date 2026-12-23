@@ -10,6 +10,7 @@ setlocal enabledelayedexpansion
 :: Catch any unhandled error and pause so user can read it
 set "ERROR_TRAP=1"
 if "%1"=="/elevated" set "ERROR_TRAP=0"
+goto :skipErrorHandler
 
 :errorHandler
 if "%ERROR_TRAP%"=="1" (
@@ -23,6 +24,20 @@ if "%ERROR_TRAP%"=="1" (
     pause
     exit /b %ERRORLEVEL%
 )
+
+:onError
+echo.
+echo %RED%============================================================%RESET%
+echo %RED%  INSTALLER ERROR (exit code %ERRORLEVEL%)%RESET%
+echo %RED%============================================================%RESET%
+echo.
+echo Check the output above for details.
+echo.
+pause
+exit /b %ERRORLEVEL%
+
+:skipErrorHandler
+goto :checkAdmin
 
 :: ---- CONFIG ---------------------------------------------------------------
 set "REPO_URL=https://github.com/Error-code22/spotilark-server.git"
@@ -88,7 +103,7 @@ powershell -NoProfile -Command ^
   "$wc = New-Object System.Net.WebClient; ^
    $wc.DownloadProgressChanged += { param($s,$e) Write-Progress -Activity '%lbl%' -Status 'Downloading...' -PercentComplete $e.ProgressPercentage }; ^
    try { $wc.DownloadFile('%url%', '%out%'); Write-Host 'OK' } catch { Write-Host 'FAIL: ' $_.Exception.Message; exit 1 }" 2>&1 | findstr /v "DownloadProgressChanged"
-if errorlevel 1 (echo %RED%  Download failed: %lbl%%RESET% & exit /b 1)
+if errorlevel 1 (call :printErr "Download failed: %lbl%" & goto onError)
 echo %GREEN%  Downloaded: %lbl%%RESET%
 goto :eof
 
@@ -328,19 +343,19 @@ call :printHeader "8/8  Building and starting server container"
 cd /d "%INSTALL_DIR%"
 call :printStep "Building Docker image (first run takes 1-2 min)..."
 docker compose build 2>&1 | findstr /v "^$"
-if errorlevel 1 (call :printErr "Docker build failed" & exit /b 1)
+if errorlevel 1 (call :printErr "Docker build failed" & goto onError)
 call :printOk "Image built"
 
 call :printStep "Starting container (detached)..."
 docker compose up -d 2>&1 | findstr /v "^$"
-if errorlevel 1 (call :printErr "Container start failed" & exit /b 1)
+if errorlevel 1 (call :printErr "Container start failed" & goto onError)
 call :printOk "Container running"
 
 call :printStep "Waiting for health check..."
 set "WAITED=0"
 :healthWait
 docker compose exec -T spotilark-server curl -sf http://localhost:8788/health >nul 2>&1 && goto :healthOk
-if %WAITED% geq 60 (call :printErr "Health check timeout" & exit /b 1)
+if %WAITED% geq 60 (call :printErr "Health check timeout" & goto onError)
 ping -n 3 127.0.0.1 >nul
 set /a "WAITED+=3"
 call :progressBar "Health check" !WAITED! 60
