@@ -1,12 +1,16 @@
 @echo off
 :: ============================================================================
 :: Spotilark Server — One-Click Windows Installer
-:: Run as Administrator (auto-elevates).
+:: Run as Administrator (auto-elevates). Logs to install.log.
 :: ============================================================================
 
 set INSTALL_DIR=%USERPROFILE%\spotilark-server
 set MUSIC_DIR=%USERPROFILE%\Music\Spotilark
 set DATA_DIR=%USERPROFILE%\spotilark-data
+
+:: Log all output to install.log in current dir
+echo === Spotilark Server Installer Log === > "%~dp0install.log"
+echo Started: %DATE% %TIME% >> "%~dp0install.log"
 
 :: ---- ELEVATION CHECK -------------------------------------------------------
 net session >nul 2>&1
@@ -24,6 +28,10 @@ cls
 echo Spotilark Server — One-Click Installer for Windows
 echo.
 
+echo Log also written to: %~dp0install.log
+echo.
+
+(
 :: ---- 1/8: Prerequisites ---------------------------------------------------
 echo ============================================================
 echo  1/8  Checking prerequisites
@@ -321,6 +329,11 @@ echo.
 echo For the SECOND laptop: Run this installer and paste the token above when prompted.
 echo.
 
+) >> "%~dp0install.log" 2>&1
+
+echo.
+echo Log saved to: %~dp0install.log
+echo.
 pause
 exit /b 0
 
@@ -330,7 +343,7 @@ echo ============================================================
 echo INSTALLER ERROR (exit code %ERRORLEVEL%)
 echo ============================================================
 echo.
-echo Check the output above for details.
+echo Check the output above and %~dp0install.log for details.
 echo.
 pause
 exit /b %ERRORLEVEL%
