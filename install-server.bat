@@ -6,6 +6,24 @@
 
 setlocal enabledelayedexpansion
 
+:: ---- ERROR HANDLER --------------------------------------------------------
+:: Catch any unhandled error and pause so user can read it
+set "ERROR_TRAP=1"
+if "%1"=="/elevated" set "ERROR_TRAP=0"
+
+:errorHandler
+if "%ERROR_TRAP%"=="1" (
+    echo.
+    echo %RED%============================================================%RESET%
+    echo %RED%  INSTALLER ERROR (exit code %ERRORLEVEL%)%RESET%
+    echo %RED%============================================================%RESET%
+    echo.
+    echo Check the output above for details.
+    echo.
+    pause
+    exit /b %ERRORLEVEL%
+)
+
 :: ---- CONFIG ---------------------------------------------------------------
 set "REPO_URL=https://github.com/Error-code22/spotilark-server.git"
 set "INSTALL_DIR=%USERPROFILE%\spotilark-server"
@@ -84,7 +102,7 @@ goto :eof
 net session >nul 2>&1
 if %errorlevel% neq 0 (
     echo %YELLOW%Requesting Administrator privileges...%RESET%
-    powershell -Command "Start-Process '%~f0' -Verb RunAs"
+    powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '/elevated' -Verb RunAs -WindowStyle Normal"
     exit /b
 )
 goto :eof
