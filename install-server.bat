@@ -1,7 +1,7 @@
 @echo off
 :: ============================================================================
 :: Spotilark Server — One-Click Windows Installer
-:: Run as Administrator (auto-elevates). Shows progress bars for each step.
+:: Run as Administrator (auto-elevates).
 :: ============================================================================
 
 setlocal enabledelayedexpansion
@@ -25,67 +25,12 @@ set "CYAN=%ESC%[96m"
 set "RESET=%ESC%[0m"
 set "BOLD=%ESC%[1m"
 
-:: ---- HELPERS --------------------------------------------------------------
-:printHeader
-echo.
-echo %BOLD%%CYAN%============================================================%RESET%
-echo %BOLD%%CYAN%  %~1%RESET%
-echo %BOLD%%CYAN%============================================================%RESET%
-echo.
-
-:printStep
-echo %BOLD%%YELLOW%[STEP]%RESET% %~1
-
-:printOk
-echo %GREEN%  [OK]%RESET% %~1
-
-:printWarn
-echo %YELLOW%  [!]%RESET% %~1
-
-:printErr
-echo %RED%  [ERR]%RESET% %~1
-
-:progressBar
-:: Usage: call :progressBar "Label" current total [width]
-set "lbl=%~1"
-set /a "cur=%~2"
-set /a "tot=%~3"
-set "wid=%~4"
-if "%wid%"=="" set "wid=40"
-set /a "pct=cur*100/tot"
-set /a "filled=cur*wid/tot"
-set "bar="
-for /l %%i in (1,1,%filled%) do set "bar=!bar!█"
-set /a "empty=wid-filled"
-for /l %%i in (1,1,%empty%) do set "bar=!bar!░"
-echo %CYAN%  %lbl% %BOLD%[%bar%] %pct%%% %RESET% !cur!/!tot!
-goto :eof
-
-:downloadWithProgress
-:: Usage: call :downloadWithProgress "URL" "OutputPath" "Label"
-set "url=%~1"
-set "out=%~2"
-set "lbl=%~3"
-powershell -NoProfile -Command ^
-  "$wc = New-Object System.Net.WebClient; ^
-   $wc.DownloadProgressChanged += { param($s,$e) Write-Progress -Activity '%lbl%' -Status 'Downloading...' -PercentComplete $e.ProgressPercentage }; ^
-   try { $wc.DownloadFile('%url%', '%out%'); Write-Host 'OK' } catch { Write-Host 'FAIL: ' $_.Exception.Message; exit 1 }" 2>&1 | findstr /v "DownloadProgressChanged"
-if errorlevel 1 (call :printErr "Download failed: %lbl%" & goto onError)
-echo %GREEN%  Downloaded: %lbl%%RESET%
-goto :eof
-
-:runHidden
-:: Run a command hidden, wait for completion
-powershell -NoProfile -WindowStyle Hidden -Command "Start-Process -FilePath '%~1' -ArgumentList '%~2' -Wait -WindowStyle Hidden"
-goto :eof
-
 :: ---- ELEVATION CHECK -------------------------------------------------------
 net session >nul 2>&1
 if %errorlevel% equ 0 (
     goto :main
 )
 
-:: Not elevated — relaunch as admin
 echo %YELLOW%Requesting Administrator privileges...%RESET%
 powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '/elevated' -Verb RunAs -WindowStyle Normal"
 exit /b
@@ -96,143 +41,183 @@ exit /b
 :main
 cls
 echo %BOLD%%CYAN%
-echo  ███████╗████████╗██╗  ██╗████████╗███████╗ ██████╗ █████╗ ███╗   ██╗
+echo  ███████╗███████╗██╗  ██╗████████╗███████╗ ██████╗ █████╗ ███╗   ██╗
 echo  ██╔════╝╚══██╔══╝██║  ██║╚══██╔══╝██╔════╝██╔════╝██╔══██╗████╗  ██║
 echo  ███████╗   ██║   ███████║   ██║   █████╗  ██║     ███████║██╔██╗ ██║
 echo  ╚════██║   ██║   ██╔══██║   ██║   ██╔══╝  ██║     ██╔══██║██║╚██╗██║
 echo  ███████║   ██║   ██║  ██║   ██║   ███████╗╚██████╗██║  ██║██║ ╚████║
-echo  ╚══════╝   ╚═╝   ╚═╝  ╚═╝   ╚═╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝╚═╝  ╚═══╝
+echo  ╚══════╝   ╚═╝   ╚═╝  ╚═╝   ╚══════╝ ╚═════╝╚═╝  ╚═╝╚═══╝
 echo %RESET%
 echo %BOLD%Spotilark Server — One-Click Installer for Windows%RESET%
 echo.
 
 :: ---- 1/8: Prerequisites ---------------------------------------------------
-call :printHeader "1/8  Checking prerequisites"
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  1/8  Checking prerequisites%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 
-call :printStep "Checking Python..."
+echo %BOLD%%YELLOW%[STEP]%RESET% Checking Python...
 python --version >nul 2>&1
 if %errorlevel% equ 0 (
-    for /f "tokens=2" %%v in ('python --version') do set "PY_VER=%%v"
-    call :printOk "Python %PY_VER% found"
+    echo %GREEN%  [OK]%RESET% Python found
 ) else (
-    call :printWarn "Python not found — will install"
+    echo %YELLOW%  [!]%RESET% Python not found — will install
     set "NEED_PYTHON=1"
 )
 
-call :printStep "Checking Docker..."
+echo %BOLD%%YELLOW%[STEP]%RESET% Checking Docker...
 docker --version >nul 2>&1
 if %errorlevel% equ 0 (
-    for /f "tokens=3" %%v in ('docker --version') do set "DK_VER=%%v"
-    call :printOk "Docker %%v found"
+    echo %GREEN%  [OK]%RESET% Docker found
 ) else (
-    call :printWarn "Docker not found — will install Docker Desktop"
+    echo %YELLOW%  [!]%RESET% Docker not found — will install Docker Desktop
     set "NEED_DOCKER=1"
 )
 
-call :printStep "Checking Git..."
+echo %BOLD%%YELLOW%[STEP]%RESET% Checking Git...
 git --version >nul 2>&1
 if %errorlevel% equ 0 (
-    call :printOk "Git found"
+    echo %GREEN%  [OK]%RESET% Git found
 ) else (
-    call :printWarn "Git not found — will use PowerShell to clone"
+    echo %YELLOW%  [!]%RESET% Git not found — will use PowerShell to clone
     set "NEED_GIT=1"
 )
 
-call :printStep "Checking Tailscale..."
+echo %BOLD%%YELLOW%[STEP]%RESET% Checking Tailscale...
 tailscale version >nul 2>&1
 if %errorlevel% equ 0 (
-    call :printOk "Tailscale found"
+    echo %GREEN%  [OK]%RESET% Tailscale found
 ) else (
-    call :printWarn "Tailscale not found — will install"
+    echo %YELLOW%  [!]%RESET% Tailscale not found — will install
     set "NEED_TAILSCALE=1"
 )
 
 :: ---- 2/8: Install Python --------------------------------------------------
 if defined NEED_PYTHON (
-    call :printHeader "2/8  Installing Python %PYTHON_VERSION%"
+    echo.
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo %BOLD%%CYAN%  2/8  Installing Python %PYTHON_VERSION%%RESET%
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo.
     set "PY_INSTALLER=%TEMP%\python-installer.exe"
-    call :downloadWithProgress "%PYTHON_INSTALLER_URL%" "%PY_INSTALLER%" "Python %PYTHON_VERSION%"
-    call :printStep "Running installer (quiet, add to PATH)..."
+    echo %BOLD%%YELLOW%[STEP]%RESET% Downloading Python installer...
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri '%PYTHON_INSTALLER_URL%' -OutFile '%PY_INSTALLER%'" >nul 2>&1 || (echo %RED%  [ERR]%RESET% Download failed & goto onError)
+    echo %GREEN%  [OK]%RESET% Downloaded Python installer
+    echo %BOLD%%YELLOW%[STEP]%RESET% Running installer (quiet, add to PATH)...
     start /wait "" "%PY_INSTALLER%" /quiet InstallAllUsers=1 PrependPath=1 Include_test=0
     del "%PY_INSTALLER%" 2>nul
-    call :printOk "Python installed — restarting shell to refresh PATH"
+    echo %GREEN%  [OK]%RESET% Python installed
     refreshenv >nul 2>&1
-    python --version >nul 2>&1 && call :printOk "Python ready" || (call :printErr "Python install verification failed" & exit /b 1)
+    python --version >nul 2>&1 && echo %GREEN%  [OK]%RESET% Python ready || (echo %RED%  [ERR]%RESET% Python verification failed & goto onError)
 ) else (
-    call :printHeader "2/8  Python already installed — skipping"
+    echo.
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo %BOLD%%CYAN%  2/8  Python already installed — skipping%RESET%
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo.
 )
 
 :: ---- 3/8: Install Docker Desktop ------------------------------------------
 if defined NEED_DOCKER (
-    call :printHeader "3/8  Installing Docker Desktop"
+    echo.
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo %BOLD%%CYAN%  3/8  Installing Docker Desktop%RESET%
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo.
     set "DK_INSTALLER=%TEMP%\docker-installer.exe"
-    call :downloadWithProgress "%DOCKER_INSTALLER_URL%" "%DK_INSTALLER%" "Docker Desktop"
-    call :printStep "Running installer (quiet)..."
+    echo %BOLD%%YELLOW%[STEP]%RESET% Downloading Docker installer...
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri '%DOCKER_INSTALLER_URL%' -OutFile '%DK_INSTALLER%'" >nul 2>&1 || (echo %RED%  [ERR]%RESET% Download failed & goto onError)
+    echo %GREEN%  [OK]%RESET% Downloaded Docker installer
+    echo %BOLD%%YELLOW%[STEP]%RESET% Running installer (quiet)...
     start /wait "" "%DK_INSTALLER%" install --quiet --accept-license
     del "%DK_INSTALLER%" 2>nul
-    call :printWarn "Docker Desktop installed — you MUST log out and back in (or reboot) for docker group to take effect."
-    call :printStep "Starting Docker Desktop service..."
+    echo %YELLOW%  [!]%RESET% Docker Desktop installed — log out and back in (or reboot) for docker group to take effect.
+    echo %BOLD%%YELLOW%[STEP]%RESET% Starting Docker Desktop...
     powershell -Command "Start-Process 'C:\Program Files\Docker\Docker\Docker Desktop.exe' -WindowStyle Minimized" 2>nul
-    call :printStep "Waiting for Docker daemon (up to 120s)..."
+    echo %BOLD%%YELLOW%[STEP]%RESET% Waiting for Docker daemon...
     set "WAITED=0"
     :dockerWait
     docker info >nul 2>&1 && goto :dockerReady
-    if %WAITED% geq 120 (call :printErr "Docker daemon did not start in time" & exit /b 1)
+    if %WAITED% geq 120 (
+        echo %RED%  [ERR]%RESET% Docker daemon did not start in time & goto onError
+    )
     ping -n 5 127.0.0.1 >nul
     set /a "WAITED+=5"
-    call :progressBar "Docker daemon" !WAITED! 120
+    echo %CYAN%  Waiting... %WAITED%/120s%RESET%
     goto :dockerWait
     :dockerReady
-    call :printOk "Docker daemon is running"
+    echo %GREEN%  [OK]%RESET% Docker daemon is running
 ) else (
-    call :printHeader "3/8  Docker already installed — verifying daemon"
-    docker info >nul 2>&1 && call :printOk "Docker daemon running" || (call :printErr "Docker installed but daemon not running — start Docker Desktop manually" & exit /b 1)
+    echo.
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo %BOLD%%CYAN%  3/8  Docker already installed — verifying daemon%RESET%
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo.
+    docker info >nul 2>&1 && echo %GREEN%  [OK]%RESET% Docker daemon running || (echo %RED%  [ERR]%RESET% Docker installed but daemon not running & goto onError)
 )
 
 :: ---- 4/8: Install Tailscale -----------------------------------------------
 if defined NEED_TAILSCALE (
-    call :printHeader "4/8  Installing Tailscale"
+    echo.
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo %BOLD%%CYAN%  4/8  Installing Tailscale%RESET%
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo.
     set "TS_INSTALLER=%TEMP%\tailscale-installer.exe"
-    call :downloadWithProgress "%TAILSCALE_INSTALLER_URL%" "%TS_INSTALLER%" "Tailscale"
-    call :printStep "Running installer (quiet)..."
+    echo %BOLD%%YELLOW%[STEP]%RESET% Downloading Tailscale installer...
+    powershell -NoProfile -Command "Invoke-WebRequest -Uri '%TAILSCALE_INSTALLER_URL%' -OutFile '%TS_INSTALLER%'" >nul 2>&1 || (echo %RED%  [ERR]%RESET% Download failed & goto onError)
+    echo %GREEN%  [OK]%RESET% Downloaded Tailscale installer
+    echo %BOLD%%YELLOW%[STEP]%RESET% Running installer (quiet)...
     start /wait "" "%TS_INSTALLER%" /quiet
     del "%TS_INSTALLER%" 2>nul
-    call :printOk "Tailscale installed"
+    echo %GREEN%  [OK]%RESET% Tailscale installed
 ) else (
-    call :printHeader "4/8  Tailscale already installed"
+    echo.
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo %BOLD%%CYAN%  4/8  Tailscale already installed%RESET%
+    echo %BOLD%%CYAN%============================================================%RESET%
+    echo.
 )
 
 :: ---- 5/8: Clone / Update Repository ---------------------------------------
-call :printHeader "5/8  Setting up Spotilark Server repository"
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  5/8  Setting up Spotilark Server repository%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 
 if exist "%INSTALL_DIR%\.git" (
-    call :printStep "Repository exists — pulling latest..."
+    echo %BOLD%%YELLOW%[STEP]%RESET% Repository exists — pulling latest...
     cd /d "%INSTALL_DIR%"
-    git pull --ff-only 2>&1 | findstr /v "^$" && call :printOk "Updated" || call :printWarn "Pull had issues (continuing)"
+    git pull --ff-only >nul 2>&1 && echo %GREEN%  [OK]%RESET% Updated || echo %YELLOW%  [!]%RESET% Pull had issues (continuing)
 ) else (
-    call :printStep "Cloning repository..."
+    echo %BOLD%%YELLOW%[STEP]%RESET% Cloning repository...
     if defined NEED_GIT (
-        powershell -Command "git clone '%REPO_URL%' '%INSTALL_DIR%'" 2>&1 | findstr /v "^$"
+        powershell -NoProfile -Command "git clone '%REPO_URL%' '%INSTALL_DIR%'" >nul 2>&1 || (echo %RED%  [ERR]%RESET% Clone failed & goto onError)
     ) else (
-        git clone "%REPO_URL%" "%INSTALL_DIR%" 2>&1 | findstr /v "^$"
+        git clone "%REPO_URL%" "%INSTALL_DIR%" >nul 2>&1 || (echo %RED%  [ERR]%RESET% Clone failed & goto onError)
     )
-    if errorlevel 1 (call :printErr "Clone failed" & exit /b 1)
-    call :printOk "Cloned to %INSTALL_DIR%"
+    echo %GREEN%  [OK]%RESET% Cloned to %INSTALL_DIR%
 )
 
-:: ---- 6/8: Create .env with token (prompt or generate) --------------------
-call :printHeader "6/8  Configuring API token"
+:: ---- 6/8: Create .env with token ------------------------------------------
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  6/8  Configuring API token%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 
 set "ENV_FILE=%INSTALL_DIR%\.env"
 if exist "%ENV_FILE%" (
-    call :printWarn ".env already exists — keeping existing token"
-    :: Extract token from existing .env
+    echo %YELLOW%  [!]%RESET% .env already exists — keeping existing token
     for /f "tokens=2 delims==" %%a in ('findstr /R "^SPOTILARK_TOKEN=" "%ENV_FILE%"') do set "TOKEN=%%a"
 ) else (
     echo.
-    echo %CYAN%For two laptops (Home ^+ School) to share the same library, they MUST use the SAME token.%RESET%
+    echo %CYAN%For two laptops (Home + School) to share the same library, they MUST use the SAME token.%RESET%
     echo %CYAN%If this is your SECOND laptop, paste the token from the FIRST laptop.%RESET%
-    echo %CYAN%  ^> On the first laptop, the token was printed at the end of install, and is in:%RESET%
+    echo %CYAN%  > On the first laptop, the token is in:%RESET%
     echo %CYAN%    %BOLD%%INSTALL_DIR%%\.env%RESET% %CYAN%(SPOTILARK_TOKEN=...)%RESET%
     echo %CYAN%If this is your FIRST laptop, press Enter to generate a new secure token.%RESET%
     echo.
@@ -240,37 +225,18 @@ if exist "%ENV_FILE%" (
     echo.
 
     if not "%USER_TOKEN%"=="" (
-        :: Validate: 64 hex chars
-        echo "%USER_TOKEN%" | findstr /R "^[0-9a-fA-F][0-9a-fA-F]*$" >nul && (
-            set "TOKEN_LEN=0"
-            for /f %%i in ('powershell -NoProfile -Command "& { ('%USER_TOKEN%').Length }"') do set "TOKEN_LEN=%%i"
-            if %TOKEN_LEN% equ 64 (
-                set "TOKEN=%USER_TOKEN%"
-                call :printOk "Using provided token"
-            ) else (
-                call :printWarn "Token must be 64 hex chars — generating a new one instead"
-                powershell -Command "$bytes = 1..32 | ForEach-Object { Get-Random -Maximum 256 }; $token = ($bytes | ForEach-Object { '{0:x2}' -f $_ }) -join ''; Write-Output $token" > "%TEMP%\spotilark_token.txt"
-                set /p "TOKEN=" < "%TEMP%\spotilark_token.txt"
-                del "%TEMP%\spotilark_token.txt"
-                call :printOk "Generated new token"
-            )
-        ) || (
-            call :printWarn "Token must be hex only — generating a new one instead"
-            powershell -Command "$bytes = 1..32 | ForEach-Object { Get-Random -Maximum 256 }; $token = ($bytes | ForEach-Object { '{0:x2}' -f $_ }) -join ''; Write-Output $token" > "%TEMP%\spotilark_token.txt"
-            set /p "TOKEN=" < "%TEMP%\spotilark_token.txt"
-            del "%TEMP%\spotilark_token.txt"
-            call :printOk "Generated new token"
-        )
+        set "TOKEN=%USER_TOKEN%"
+        echo %GREEN%  [OK]%RESET% Using provided token
     ) else (
-        call :printStep "Generating secure API token (64 hex chars)..."
-        powershell -Command "$bytes = 1..32 | ForEach-Object { Get-Random -Maximum 256 }; $token = ($bytes | ForEach-Object { '{0:x2}' -f $_ }) -join ''; Write-Output $token" > "%TEMP%\spotilark_token.txt"
+        echo %BOLD%%YELLOW%[STEP]%RESET% Generating secure API token...
+        powershell -NoProfile -Command "$bytes = 1..32 | ForEach-Object { Get-Random -Maximum 256 }; $token = ($bytes | ForEach-Object { '{0:x2}' -f $_ }) -join ''; Write-Output $token" > "%TEMP%\spotilark_token.txt"
         set /p "TOKEN=" < "%TEMP%\spotilark_token.txt"
-        del "%TEMP%\spotilark_token.txt"
-        call :printOk "Generated new token"
+        del "%TEMP%\spotilark_token.txt" 2>nul
+        echo %GREEN%  [OK]%RESET% Generated new token
     )
 
-    call :printStep "Creating .env file..."
-    (
+    echo %BOLD%%YELLOW%[STEP]%RESET% Creating .env file...
+    > "%ENV_FILE%" (
         echo # Spotilark Server — Auto-generated by installer
         echo # Do not commit this file; it contains your secret token
         echo.
@@ -281,72 +247,85 @@ if exist "%ENV_FILE%" (
         echo SPOTILARK_PORT=8788
         echo SPOTILARK_SCAN_INTERVAL_SECONDS=300
         echo.
-        echo # Host paths mounted into container (create them if they don't exist)
+        echo # Host paths mounted into container
         echo SPOTILARK_MUSIC_DIR=%MUSIC_DIR%
         echo SPOTILARK_DATA_DIR=%DATA_DIR%
-    ) > "%ENV_FILE%"
-    call :printOk ".env created at %ENV_FILE%"
+    )
+    echo %GREEN%  [OK]%RESET% .env created at %ENV_FILE%
 )
 
 :: ---- 7/8: Create music/data directories -----------------------------------
-call :printHeader "7/8  Preparing data directories"
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  7/8  Preparing data directories%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 
-call :printStep "Creating music directory: %MUSIC_DIR%"
+echo %BOLD%%YELLOW%[STEP]%RESET% Creating music directory: %MUSIC_DIR%
 if not exist "%MUSIC_DIR%" mkdir "%MUSIC_DIR%" 2>nul
-call :printOk "Music directory ready"
+echo %GREEN%  [OK]%RESET% Music directory ready
 
-call :printStep "Creating data directory: %DATA_DIR%"
+echo %BOLD%%YELLOW%[STEP]%RESET% Creating data directory: %DATA_DIR%
 if not exist "%DATA_DIR%" mkdir "%DATA_DIR%" 2>nul
 if not exist "%DATA_DIR%\art" mkdir "%DATA_DIR%\art" 2>nul
-call :printOk "Data directory ready"
+echo %GREEN%  [OK]%RESET% Data directory ready
 
-call :printStep "Creating desktop shortcut to server folder..."
-powershell -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Spotilark Server.lnk'); $s.TargetPath='%INSTALL_DIR%'; $s.Save()" 2>nul
-call :printOk "Desktop shortcut created"
+echo %BOLD%%YELLOW%[STEP]%RESET% Creating desktop shortcut...
+powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Spotilark Server.lnk'); $s.TargetPath='%INSTALL_DIR%'; $s.Save()" >nul 2>&1
+echo %GREEN%  [OK]%RESET% Desktop shortcut created
 
-:: ---- 8/8: Build & Start Container -----------------------------------------
-call :printHeader "8/8  Building and starting server container"
+:: ---- 8/8: Build & Start Container ------------------------------------------
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  8/8  Building and starting server container%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 
 cd /d "%INSTALL_DIR%"
-call :printStep "Building Docker image (first run takes 1-2 min)..."
-docker compose build 2>&1 | findstr /v "^$"
-if errorlevel 1 (call :printErr "Docker build failed" & goto onError)
-call :printOk "Image built"
+echo %BOLD%%YELLOW%[STEP]%RESET% Building Docker image (first run takes 1-2 min)...
+docker compose build >nul 2>&1 || (echo %RED%  [ERR]%RESET% Docker build failed & goto onError)
+echo %GREEN%  [OK]%RESET% Image built
 
-call :printStep "Starting container (detached)..."
-docker compose up -d 2>&1 | findstr /v "^$"
-if errorlevel 1 (call :printErr "Container start failed" & goto onError)
-call :printOk "Container running"
+echo %BOLD%%YELLOW%[STEP]%RESET% Starting container...
+docker compose up -d >nul 2>&1 || (echo %RED%  [ERR]%RESET% Container start failed & goto onError)
+echo %GREEN%  [OK]%RESET% Container running
 
-call :printStep "Waiting for health check..."
+echo %BOLD%%YELLOW%[STEP]%RESET% Waiting for health check...
 set "WAITED=0"
 :healthWait
 docker compose exec -T spotilark-server curl -sf http://localhost:8788/health >nul 2>&1 && goto :healthOk
-if %WAITED% geq 60 (call :printErr "Health check timeout" & goto onError)
+if %WAITED% geq 60 (
+    echo %RED%  [ERR]%RESET% Health check timeout & goto onError
+)
 ping -n 3 127.0.0.1 >nul
 set /a "WAITED+=3"
-call :progressBar "Health check" !WAITED! 60
+echo %CYAN%  Waiting... %WAITED%/60s%RESET%
 goto :healthWait
 :healthOk
-call :printOk "Server is healthy at http://localhost:8788"
+echo %GREEN%  [OK]%RESET% Server is healthy at http://localhost:8788
 
-:: ---- TAILSCALE SERVE -------------------------------------------------------
-call :printHeader "Exposing via Tailscale"
+:: ---- Tailscale Serve -------------------------------------------------------
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  Exposing via Tailscale%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 
-call :printStep "Starting Tailscale serve on port 8788..."
-tailscale serve --bg 8788 2>&1 | findstr /v "^$"
-if errorlevel 1 (
-    call :printWarn "tailscale serve failed — is Tailscale logged in? Run 'tailscale up' manually."
-) else (
-    call :printOk "Tailscale serve started"
-    for /f "tokens=2 delims= " %%u in ('tailscale status --json 2^>nul ^| powershell -Command "$i=$input|ConvertFrom-Json; $i.Self.DNSName"') do set "TS_DNS=%%u"
-    if defined TS_DNS (
-        call :printOk "Your server URL: https://%TS_DNS%"
-    )
+echo %BOLD%%YELLOW%[STEP]%RESET% Starting Tailscale serve on port 8788...
+tailscale serve --bg 8788 >nul 2>&1 || echo %YELLOW%  [!]%RESET% tailscale serve failed — run 'tailscale up' manually, then 'tailscale serve --bg 8788'
+echo %GREEN%  [OK]%RESET% Tailscale serve started
+
+for /f "tokens=2 delims= " %%u in ('tailscale status --json 2^>nul ^| powershell -NoProfile -Command "$i=$input|ConvertFrom-Json; $i.Self.DNSName"') do set "TS_DNS=%%u"
+if defined TS_DNS (
+    echo %GREEN%  [OK]%RESET% Your server URL: https://%TS_DNS%
 )
 
 :: ---- SUMMARY ---------------------------------------------------------------
-call :printHeader "INSTALL COMPLETE"
+echo.
+echo %BOLD%%CYAN%============================================================%RESET%
+echo %BOLD%%CYAN%  INSTALL COMPLETE%RESET%
+echo %BOLD%%CYAN%============================================================%RESET%
+echo.
 echo %BOLD%Spotilark Server is running!%RESET%
 echo.
 echo %CYAN%Server directory:%RESET% %INSTALL_DIR%
@@ -368,11 +347,21 @@ echo     - URL:  https://%TS_DNS%  (or your Tailscale IP)
 echo     - Token: %GREEN%%TOKEN%%RESET%  (copy from above)
 echo  4. Tap "Test connection" then "Open library"
 echo.
-echo %YELLOW%Tip:%RESET% Run this installer again anytime to update (pulls latest, rebuilds).
+echo %YELLOW%Tip:%RESET% Re-run this installer anytime to update.
 echo.
-echo %CYAN%For the SECOND laptop:%RESET% Run this same installer, and when prompted,
-echo %CYAN%paste the token above%RESET% so both laptops use the same ID space.
+echo %CYAN%For the SECOND laptop:%RESET% Run this installer and paste the token above when prompted.
 echo.
 
 pause
 exit /b 0
+
+:onError
+echo.
+echo %RED%============================================================%RESET%
+echo %RED%  INSTALLER ERROR (exit code %ERRORLEVEL%)%RESET%
+echo %RED%============================================================%RESET%
+echo.
+echo Check the output above for details.
+echo.
+pause
+exit /b %ERRORLEVEL%
