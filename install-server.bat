@@ -120,7 +120,8 @@ if %errorlevel% neq 0 (
     powershell -NoProfile -Command "Start-Process -FilePath '%~f0' -ArgumentList '/elevated' -Verb RunAs -WindowStyle Normal"
     exit /b
 )
-goto :eof
+:: Already elevated — return to caller and continue to main
+exit /b
 
 :: ============================================================================
 :: MAIN
