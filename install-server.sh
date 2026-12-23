@@ -188,7 +188,9 @@ if [[ -f "$ENV_FILE" ]]; then
 else
     echo
     echo -e "${CYAN}For two laptops (Home + School) to share the same library, they MUST use the SAME token.${RESET}"
-    echo -e "${CYAN}If this is your SECOND laptop, paste the token from the first laptop.${RESET}"
+    echo -e "${CYAN}If this is your SECOND laptop, paste the token from the FIRST laptop.${RESET}"
+    echo -e "${CYAN}  → On the first laptop, the token was printed at the end of install, and is in:${RESET}"
+    echo -e "${CYAN}    ${BOLD}/opt/spotilark-server/.env${RESET} ${CYAN}(SPOTILARK_TOKEN=...)${RESET}"
     echo -e "${CYAN}If this is your FIRST laptop, press Enter to generate a new secure token.${RESET}"
     echo
     read -rp "Paste existing token (or press Enter to generate): " USER_TOKEN
