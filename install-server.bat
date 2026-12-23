@@ -1,16 +1,12 @@
 @echo off
 :: ============================================================================
 :: Spotilark Server — One-Click Windows Installer
-:: Run as Administrator (auto-elevates). Logs to install.log.
+:: Run as Administrator (auto-elevates).
 :: ============================================================================
 
 set INSTALL_DIR=%USERPROFILE%\spotilark-server
 set MUSIC_DIR=%USERPROFILE%\Music\Spotilark
 set DATA_DIR=%USERPROFILE%\spotilark-data
-
-:: Log all output to install.log in current dir
-echo === Spotilark Server Installer Log === > "%~dp0install.log"
-echo Started: %DATE% %TIME% >> "%~dp0install.log"
 
 :: ---- ELEVATION CHECK -------------------------------------------------------
 net session >nul 2>&1
@@ -28,10 +24,6 @@ cls
 echo Spotilark Server — One-Click Installer for Windows
 echo.
 
-echo Log also written to: %~dp0install.log
-echo.
-
-(
 :: ---- 1/8: Prerequisites ---------------------------------------------------
 echo ============================================================
 echo  1/8  Checking prerequisites
@@ -74,6 +66,9 @@ if %errorlevel% equ 0 (
     set NEED_TAILSCALE=1
 )
 
+pause
+echo.
+
 :: ---- 2/8: Install Python --------------------------------------------------
 if defined NEED_PYTHON (
     echo.
@@ -97,6 +92,9 @@ if defined NEED_PYTHON (
     echo ============================================================
     echo.
 )
+
+pause
+echo.
 
 :: ---- 3/8: Install Docker Desktop ------------------------------------------
 if defined NEED_DOCKER (
@@ -136,6 +134,9 @@ if defined NEED_DOCKER (
     docker info >nul 2>&1 && echo [OK] Docker daemon running || (echo [ERR] Docker installed but daemon not running & goto onError)
 )
 
+pause
+echo.
+
 :: ---- 4/8: Install Tailscale -----------------------------------------------
 if defined NEED_TAILSCALE (
     echo.
@@ -158,6 +159,9 @@ if defined NEED_TAILSCALE (
     echo.
 )
 
+pause
+echo.
+
 :: ---- 5/8: Clone / Update Repository ---------------------------------------
 echo.
 echo ============================================================
@@ -178,6 +182,9 @@ if exist "%INSTALL_DIR%\.git" (
     )
     echo [OK] Cloned to %INSTALL_DIR%
 )
+
+pause
+echo.
 
 :: ---- 6/8: Create .env with token ------------------------------------------
 echo.
@@ -231,6 +238,9 @@ if exist "%ENV_FILE%" (
     echo [OK] .env created at %ENV_FILE%
 )
 
+pause
+echo.
+
 :: ---- 7/8: Create music/data directories -----------------------------------
 echo.
 echo ============================================================
@@ -250,6 +260,9 @@ echo [OK] Data directory ready
 echo [STEP] Creating desktop shortcut...
 powershell -NoProfile -Command "$s=(New-Object -ComObject WScript.Shell).CreateShortcut('%USERPROFILE%\Desktop\Spotilark Server.lnk'); $s.TargetPath='%INSTALL_DIR%'; $s.Save()" >nul 2>&1
 echo [OK] Desktop shortcut created
+
+pause
+echo.
 
 :: ---- 8/8: Build & Start Container ------------------------------------------
 echo.
@@ -281,6 +294,9 @@ goto :healthWait
 :healthOk
 echo [OK] Server is healthy at http://localhost:8788
 
+pause
+echo.
+
 :: ---- Tailscale Serve -------------------------------------------------------
 echo.
 echo ============================================================
@@ -297,6 +313,9 @@ if defined TS_DNS (
     echo [OK] Your server URL: https://%TS_DNS%
 )
 
+pause
+echo.
+
 :: ---- SUMMARY ---------------------------------------------------------------
 echo.
 echo ============================================================
@@ -308,7 +327,7 @@ echo.
 echo Server directory: %INSTALL_DIR%
 echo Music folder:     %MUSIC_DIR%  (put your music here)
 echo Data folder:      %DATA_DIR%
-echo Config file:      %ENV_FILE%
+echo Config file:      %INSTALL_DIR%\.env
 echo.
 echo ============================================================
 echo YOUR TOKEN (save this for the second laptop / phone app):
@@ -329,11 +348,6 @@ echo.
 echo For the SECOND laptop: Run this installer and paste the token above when prompted.
 echo.
 
-) >> "%~dp0install.log" 2>&1
-
-echo.
-echo Log saved to: %~dp0install.log
-echo.
 pause
 exit /b 0
 
@@ -343,7 +357,7 @@ echo ============================================================
 echo INSTALLER ERROR (exit code %ERRORLEVEL%)
 echo ============================================================
 echo.
-echo Check the output above and %~dp0install.log for details.
+echo Check the output above for details.
 echo.
 pause
 exit /b %ERRORLEVEL%
